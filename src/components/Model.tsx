@@ -9,8 +9,8 @@ Title: macbook pro M3 16 inch 2024
 
 import * as THREE from 'three';
 import React from 'react'; // Make sure React is imported
-import { useGLTF, type GLTF } from '@react-three/drei';
-//import { GLTF } from 'three-stdlib';
+import { useGLTF } from '@react-three/drei';
+import type { GLTF } from 'three-stdlib';
 import { Group } from 'three'; // Import Group for the ref type
 
 type GLTFResult = GLTF & {
@@ -59,14 +59,14 @@ type GLTFResult = GLTF & {
 };
 
 // Define a type for our component's props
-type ModelProps = JSX.IntrinsicElements['group'];
+type ModelProps = React.JSX.IntrinsicElements['group'];
 
 // --- START OF MODIFICATIONS ---
 
 // 1. Wrap the component with React.forwardRef
 // This allows a parent component to pass a ref to the <group> element
 export const Model = React.forwardRef<Group, ModelProps>((props, ref) => {
-  const { nodes, materials } = useGLTF('/macbook-transformed.glb') as GLTFResult;
+  const { nodes, materials } = useGLTF('/macbook-transformed.glb') as unknown as GLTFResult;
   return (
     // 2. Attach the forwarded ref to the top-level group
     <group {...props} ref={ref} dispose={null}>
