@@ -453,8 +453,29 @@ main {
 }
 
 @media (max-width: 640px) {
+  .hero__brand {
+    font-size: clamp(2.6rem, 14vw, 3.6rem);
+  }
+
+  .hero__headline {
+    font-size: clamp(1.05rem, 4.2vw, 1.3rem);
+  }
+
   .stage-caption {
-    letter-spacing: 0.18em;
+    letter-spacing: 0.14em;
+    font-size: 0.65rem;
+    max-width: 90vw;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.4;
+  }
+
+  .conclusion__brand {
+    font-size: clamp(2.1rem, 12vw, 3rem);
+  }
+
+  .conclusion__copy {
+    font-size: 1rem;
   }
 }
 

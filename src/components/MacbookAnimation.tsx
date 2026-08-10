@@ -37,7 +37,9 @@ const MacbookAnimation: React.FC = () => {
         <Canvas
           gl={{ antialias: true, alpha: true }}
           camera={{ position: [0, 2, 58], fov: 42, near: 0.1, far: 200 }}
+          dpr={[1, 1.75]}
           style={{ background: 'transparent' }}
+          resize={{ scroll: false, debounce: { scroll: 0, resize: 50 } }}
         >
           <Suspense fallback={null}>
             <Scene />

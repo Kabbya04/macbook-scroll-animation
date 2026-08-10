@@ -1,10 +1,10 @@
 // src/components/Scene.tsx
 
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useLayoutEffect, useMemo, useRef } from 'react';
 import { useGLTF, Environment, Text, ContactShadows, Center } from '@react-three/drei';
 import gsap from 'gsap';
 import { useThree } from '@react-three/fiber';
-import { Group } from 'three';
+import { Group, MathUtils } from 'three';
 import { Model } from './Model';
 
 const configTexts = [
@@ -17,20 +17,40 @@ const configTexts = [
 const LABEL_FONT =
   'https://fonts.gstatic.com/s/outfit/v15/QGYyz_MVcBeNP4NjuGObqx1XmO1I4TC1C4E.ttf';
 
+/** Map canvas width → stage framing so phones keep the laptop + labels fully visible. */
+function getStageLayout(width: number) {
+  const t = MathUtils.clamp((width - 380) / (1024 - 380), 0, 1);
+
+  return {
+    modelScale: MathUtils.lerp(0.38, 0.62, t),
+    modelY: MathUtils.lerp(-2.2, -4, t),
+    fontSize: MathUtils.lerp(0.78, 1.25, t),
+    textY: MathUtils.lerp(5.6, 9, t),
+    textZ: MathUtils.lerp(14.5, 22, t),
+    curveRadius: MathUtils.lerp(-16, -24, t),
+    maxWidth: MathUtils.lerp(11, 20, t),
+    letterSpacing: MathUtils.lerp(0.03, 0.06, t),
+    cameraY: MathUtils.lerp(1.2, 2, t),
+    cameraZ: MathUtils.lerp(50, 58, t),
+    shadowY: MathUtils.lerp(-7, -11, t),
+    shadowScale: MathUtils.lerp(34, 55, t),
+  };
+}
+
 export const Scene = React.forwardRef<Group>((_props, _ref) => {
   const modelRef = useRef<Group>(null);
   const textRefs = useRef<(any)[]>([]);
   const groupRefs = useRef<(Group | null)[]>([]);
 
-  const { camera, gl } = useThree();
+  const { camera, gl, size } = useThree();
+  const layout = useMemo(() => getStageLayout(size.width), [size.width]);
 
   useLayoutEffect(() => {
-    // Frame the laptop + labels in the vertical center of the viewport
-    camera.position.set(0, 2, 58);
+    camera.position.set(0, layout.cameraY, layout.cameraZ);
     camera.lookAt(0, 0, 0);
     camera.updateProjectionMatrix();
     gl.setClearColor(0x000000, 0);
-  }, [camera, gl]);
+  }, [camera, gl, layout.cameraY, layout.cameraZ]);
 
   useLayoutEffect(() => {
     const tl = gsap.timeline({
@@ -45,6 +65,11 @@ export const Scene = React.forwardRef<Group>((_props, _ref) => {
     if (modelRef.current) {
       modelRef.current.rotation.y = Math.PI / 4;
     }
+
+    configTexts.forEach((_, index) => {
+      const text = textRefs.current[index];
+      if (text) text.fillOpacity = 0;
+    });
 
     const rotationDuration = 3;
     tl.to(modelRef.current!.rotation, {
@@ -95,6 +120,11 @@ export const Scene = React.forwardRef<Group>((_props, _ref) => {
         exitStart + exitDuration * 0.3
       );
     });
+
+    return () => {
+      tl.scrollTrigger?.kill();
+      tl.kill();
+    };
   }, []);
 
   return (
@@ -116,17 +146,16 @@ export const Scene = React.forwardRef<Group>((_props, _ref) => {
       />
       <Environment preset="studio" environmentIntensity={0.65} />
 
-      {/* Center the GLB bounds so the laptop sits fully in frame */}
-      <group ref={modelRef} position={[0, -4, 0]}>
+      <group ref={modelRef} position={[0, layout.modelY, 0]}>
         <Center>
-          <Model scale={0.62} />
+          <Model scale={layout.modelScale} />
         </Center>
       </group>
 
       <ContactShadows
-        position={[0, -11, 0]}
+        position={[0, layout.shadowY, 0]}
         opacity={0.35}
-        scale={55}
+        scale={layout.shadowScale}
         blur={2.8}
         far={30}
         color="#6a7382"
@@ -136,18 +165,17 @@ export const Scene = React.forwardRef<Group>((_props, _ref) => {
         <group key={index} ref={(el) => (groupRefs.current[index] = el)}>
           <Text
             ref={(el) => (textRefs.current[index] = el)}
-            position={[0, 9, 22]}
-            fontSize={1.25}
-            maxWidth={20}
+            position={[0, layout.textY, layout.textZ]}
+            fontSize={layout.fontSize}
+            maxWidth={layout.maxWidth}
             lineHeight={1.15}
-            letterSpacing={0.06}
+            letterSpacing={layout.letterSpacing}
             textAlign="center"
             font={LABEL_FONT}
             anchorX="center"
             anchorY="middle"
-            fillOpacity={0}
             // @ts-ignore - curveRadius is valid for troika-three-text
-            curveRadius={-24}
+            curveRadius={layout.curveRadius}
           >
             {text}
             <meshStandardMaterial
