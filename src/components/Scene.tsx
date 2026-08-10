@@ -1,133 +1,163 @@
 // src/components/Scene.tsx
 
 import React, { useLayoutEffect, useRef } from 'react';
-import { useGLTF, Environment, Text } from '@react-three/drei';
+import { useGLTF, Environment, Text, ContactShadows, Center } from '@react-three/drei';
 import gsap from 'gsap';
 import { useThree } from '@react-three/fiber';
 import { Group } from 'three';
-import { Model } from './Model'; // Import your generated model
+import { Model } from './Model';
 
 const configTexts = [
-  "M4 Chip - Next Gen Speed",
-  "16GB Unified Memory",
-  "512GB SSD Storage",
-  "15.3-inch Liquid Retina Display"
+  'M4 Chip — Next Gen Speed',
+  '16GB Unified Memory',
+  '512GB SSD Storage',
+  '15.3″ Liquid Retina Display',
 ];
 
-// We are forwarding the ref from MacbookAnimation to this component's group
+const LABEL_FONT =
+  'https://fonts.gstatic.com/s/outfit/v15/QGYyz_MVcBeNP4NjuGObqx1XmO1I4TC1C4E.ttf';
+
 export const Scene = React.forwardRef<Group>((_props, _ref) => {
   const modelRef = useRef<Group>(null);
   const textRefs = useRef<(any)[]>([]);
   const groupRefs = useRef<(Group | null)[]>([]);
 
-  // useThree gives us access to the scene, camera, etc.
-  const { camera } = useThree();
+  const { camera, gl } = useThree();
 
-  // Set initial camera position when the component mounts
   useLayoutEffect(() => {
-    camera.position.set(0, 0, 80);
-    camera.lookAt(0, -25, 0);
-  }, [camera]);
+    // Frame the laptop + labels in the vertical center of the viewport
+    camera.position.set(0, 2, 58);
+    camera.lookAt(0, 0, 0);
+    camera.updateProjectionMatrix();
+    gl.setClearColor(0x000000, 0);
+  }, [camera, gl]);
 
-  // The GSAP Animation Logic
   useLayoutEffect(() => {
-    // We now know for sure that modelRef.current is available here
     const tl = gsap.timeline({
       scrollTrigger: {
-        trigger: '.animation-container', // Use the parent container's class
+        trigger: '.animation-container',
         start: 'top top',
         end: 'bottom bottom',
         scrub: 1,
-        // No need for pin here, the parent will handle it
       },
     });
 
-    // Start with a slight rotation for a better initial view
     if (modelRef.current) {
       modelRef.current.rotation.y = Math.PI / 4;
     }
 
-    // Animate the rotation
     const rotationDuration = 3;
     tl.to(modelRef.current!.rotation, {
-      y: Math.PI * 2 + Math.PI / 4, // Complete a full 360 turn from the start
+      y: Math.PI * 2 + Math.PI / 4,
       duration: rotationDuration,
       ease: 'none',
     });
 
-    // Animate Texts
     const step = rotationDuration / configTexts.length;
+    const enterShare = 0.18;
+    const exitShare = 0.18;
 
     configTexts.forEach((_, index) => {
       const startTime = index * step;
       const duration = step;
-      const midTime = startTime + duration / 2;
+      const enterDuration = duration * enterShare;
+      const exitDuration = duration * exitShare;
+      const holdDuration = duration - enterDuration - exitDuration;
+      const exitStart = startTime + enterDuration + holdDuration;
 
       const group = groupRefs.current[index];
       const text = textRefs.current[index];
       if (!group || !text) return;
 
-      // 1. Rotation Animation (The Curve)
-      // Move from Right (-90deg) to Center (0deg) - Slow down as it arrives
-      tl.fromTo(group.rotation,
+      tl.fromTo(
+        group.rotation,
         { y: -Math.PI / 2 },
-        { y: 0, duration: duration / 2, ease: "power2.out" },
+        { y: 0, duration: enterDuration, ease: 'power2.out' },
         startTime
       );
 
-      // Move from Center (0deg) to Left (+90deg) - Speed up as it leaves
-      tl.to(group.rotation,
-        { y: Math.PI / 2, duration: duration / 2, ease: "power2.in" },
-        midTime
+      tl.to(
+        group.rotation,
+        { y: Math.PI / 2, duration: exitDuration, ease: 'power2.in' },
+        exitStart
       );
 
-      // 2. Opacity Animation
-      // Fade in quickly
-      tl.fromTo(text,
+      tl.fromTo(
+        text,
         { fillOpacity: 0 },
-        { fillOpacity: 1, duration: duration * 0.2 },
+        { fillOpacity: 1, duration: enterDuration * 0.7, ease: 'power1.out' },
         startTime
       );
 
-      // Fade out at the end
-      tl.to(text,
-        { fillOpacity: 0, duration: duration * 0.2 },
-        startTime + duration * 0.8
+      tl.to(
+        text,
+        { fillOpacity: 0, duration: exitDuration * 0.7, ease: 'power1.in' },
+        exitStart + exitDuration * 0.3
       );
     });
-
   }, []);
 
   return (
     <>
-      {/* Add some lighting to see the model */}
-      <ambientLight intensity={1.5} />
-      <directionalLight position={[5, 5, 5]} intensity={2} />
-      <Environment preset="city" />
+      <ambientLight intensity={0.85} color="#e8ecf2" />
+      <directionalLight
+        position={[6, 10, 4]}
+        intensity={1.35}
+        color="#ffffff"
+        castShadow={false}
+      />
+      <directionalLight position={[-5, 3, -2]} intensity={0.55} color="#b8c0cc" />
+      <spotLight
+        position={[0, 28, 20]}
+        angle={0.45}
+        penumbra={0.7}
+        intensity={1.1}
+        color="#f4f6f9"
+      />
+      <Environment preset="studio" environmentIntensity={0.65} />
 
-      {/* Our 3D model, now with a guaranteed ref */}
-      <Model ref={modelRef} scale={0.8} />
+      {/* Center the GLB bounds so the laptop sits fully in frame */}
+      <group ref={modelRef} position={[0, -4, 0]}>
+        <Center>
+          <Model scale={0.62} />
+        </Center>
+      </group>
 
-      {/* 3D Text Annotations */}
+      <ContactShadows
+        position={[0, -11, 0]}
+        opacity={0.35}
+        scale={55}
+        blur={2.8}
+        far={30}
+        color="#6a7382"
+      />
+
       {configTexts.map((text, index) => (
-        <group key={index} ref={el => groupRefs.current[index] = el}>
+        <group key={index} ref={(el) => (groupRefs.current[index] = el)}>
           <Text
-            ref={el => textRefs.current[index] = el}
-            position={[0, 12, 28]} // Position relative to the pivot (Radius)
-            fontSize={1.5} // Smaller font size
-            maxWidth={20} // Ensure text wraps if it gets too long
-            lineHeight={1.2}
-            letterSpacing={0.02}
+            ref={(el) => (textRefs.current[index] = el)}
+            position={[0, 9, 22]}
+            fontSize={1.25}
+            maxWidth={20}
+            lineHeight={1.15}
+            letterSpacing={0.06}
             textAlign="center"
-            font="https://fonts.gstatic.com/s/inter/v12/UcCO3FwrK3iLTeHuS_fvQtMwCp50KnMw2boKoduKmMEVuLyfAZ9hjp-Ek-_EeA.woff"
+            font={LABEL_FONT}
             anchorX="center"
             anchorY="middle"
-            fillOpacity={0} // Start invisible
-            // @ts-ignore - curveRadius is a valid prop for troika-three-text but might not be in the drei types
-            curveRadius={-30} // Curve the text around the center
+            fillOpacity={0}
+            // @ts-ignore - curveRadius is valid for troika-three-text
+            curveRadius={-24}
           >
             {text}
-            <meshStandardMaterial color="#ffffff" toneMapped={false} />
+            <meshStandardMaterial
+              color="#2a303a"
+              metalness={0.15}
+              roughness={0.45}
+              toneMapped={false}
+              emissive="#3d4450"
+              emissiveIntensity={0.08}
+            />
           </Text>
         </group>
       ))}
@@ -135,5 +165,4 @@ export const Scene = React.forwardRef<Group>((_props, _ref) => {
   );
 });
 
-// Preload the model
 useGLTF.preload('/macbook-transformed.glb');

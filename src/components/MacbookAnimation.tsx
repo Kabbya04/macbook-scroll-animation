@@ -1,17 +1,15 @@
-// src/components/MacbookAnimation.tsx
-
 import React, { useLayoutEffect, useRef, Suspense } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Canvas } from '@react-three/fiber';
-import { Scene } from './Scene'; // Import our new Scene component
+import { Scene } from './Scene';
 
 gsap.registerPlugin(ScrollTrigger);
 
 const MacbookAnimation: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
 
-  // This effect now only handles the pinning and fading of the container
   useLayoutEffect(() => {
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({
@@ -20,26 +18,32 @@ const MacbookAnimation: React.FC = () => {
           start: 'top top',
           end: 'bottom bottom',
           scrub: 1,
-          pin: true, // The container itself is pinned
+          pin: stageRef.current,
+          pinSpacing: false,
         },
       });
 
-      // Animate the container's opacity
-      tl.fromTo(containerRef.current, { opacity: 0 }, { opacity: 1, duration: 0.2 });
-      tl.to(containerRef.current, { opacity: 0, duration: 0.2 }, "+=0.8"); // Fade out at the end
-
+      tl.fromTo(stageRef.current, { opacity: 0 }, { opacity: 1, duration: 0.2 });
+      tl.to(stageRef.current, { opacity: 0, duration: 0.2 }, '+=0.8');
     }, containerRef);
+
     return () => ctx.revert();
   }, []);
 
   return (
-    <div ref={containerRef} className="animation-container" style={{ opacity: 0 }}>
-      <Canvas>
-        {/* Suspense handles the loading fallback */}
-        <Suspense fallback={null}>
-          <Scene />
-        </Suspense>
-      </Canvas>
+    <div ref={containerRef} className="animation-container">
+      <div ref={stageRef} className="animation-stage" style={{ opacity: 0 }}>
+        <p className="stage-caption">Silver · Designed to disappear</p>
+        <Canvas
+          gl={{ antialias: true, alpha: true }}
+          camera={{ position: [0, 2, 58], fov: 42, near: 0.1, far: 200 }}
+          style={{ background: 'transparent' }}
+        >
+          <Suspense fallback={null}>
+            <Scene />
+          </Suspense>
+        </Canvas>
+      </div>
     </div>
   );
 };
